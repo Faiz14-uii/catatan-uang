@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catatan Uang</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Catatan Uang">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2F64D6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: -apple-system, system-ui, sans-serif;
+         background: linear-gradient(160deg, #4A86E8, #2457C9); color: #fff; text-align: center; }
+  .box { padding: 32px 24px; max-width: 340px; }
+  img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  h1 { font-size: 22px; margin: 18px 0 8px; }
+  p { font-size: 15px; line-height: 1.5; opacity: .92; margin: 6px 0; }
+  ol { text-align: left; font-size: 15px; line-height: 1.6; padding-left: 22px; }
+  a.btn { display: inline-block; margin-top: 16px; padding: 12px 20px; border-radius: 14px; background: rgba(255,255,255,.2);
+          color: #fff; text-decoration: none; font-weight: 600; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="apple-touch-icon.png" alt="">
+  <h1>Catatan Uang</h1>
+  <div id="pasang">
+    <p>Pasang dulu ke layar utama supaya terbuka seperti aplikasi:</p>
+    <ol>
+      <li>Ketuk tombol Bagikan di Safari</li>
+      <li>Pilih Tambahkan ke Layar Utama</li>
+      <li>Ketuk Tambah, lalu buka dari ikon barunya</li>
+    </ol>
+    <a class="btn" id="langsung" href="#">Buka langsung tanpa pasang</a>
+  </div>
+  <div id="buka" class="hide"><p>Membuka catatan...</p></div>
+</div>
+<script>
+  var URL_APP = 'https://script.google.com/macros/s/AKfycbwoyjxZaDqGwgHhBYqu5GJKzaHxOxmr8YF_kLOpcW58Ke8pN-29YzHq2HXlQgTmF9k/exec';
+  document.getElementById('langsung').href = URL_APP;
+  var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (standalone) {
+    document.getElementById('pasang').className = 'hide';
+    document.getElementById('buka').className = '';
+    location.replace(URL_APP);
+  }
+</script>
+</body>
+</html>
