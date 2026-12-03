@@ -368,6 +368,15 @@ svg{display:block}
       </form>
     </div>
     <div class="sec">
+      <div class="sec-h"><h2>Periode uang</h2></div>
+      <form class="card" id="mulaiForm" novalidate>
+        <div class="limrow"><label for="mulaiInp">Uang bulanan masuk tiap tanggal</label><input class="inp" id="mulaiInp" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="1"></div>
+        <p class="hint" id="mulaiHint"></p>
+        <p class="err" id="mulaiErr" hidden></p>
+        <button class="primary" id="mulaiSave" type="submit">Simpan periode</button>
+      </form>
+    </div>
+    <div class="sec">
       <div class="sec-h"><h2>Tampilan</h2></div>
       <div class="card">
         <span class="f-l" style="margin-top:0">Tema</span>
@@ -493,15 +502,21 @@ async function call(fn, ...a) {
   }
   return j.result;
 }
-const range = (y, m) => [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))];
-const monLabel = (y, m) => BULAN[m] + ' ' + y;
+const range = (y, m) => [ymd(new Date(y, m, MULAI)), ymd(new Date(y, m + 1, MULAI - 1))];
+function monLabel(y, m) {
+  if (MULAI === 1) return BULAN[m] + ' ' + y;
+  const a = new Date(y, m, MULAI), b = new Date(y, m + 1, MULAI - 1);
+  return a.getDate() + ' ' + BULAN[a.getMonth()].slice(0, 3) + ' - ' + b.getDate() + ' ' + BULAN[b.getMonth()].slice(0, 3) + ' ' + b.getFullYear();
+}
+const curPeriod = () => now.getDate() >= MULAI ? [Y, M] : (M === 0 ? [Y - 1, 11] : [Y, M - 1]);
+const periodOf = d => d.getDate() >= MULAI ? [d.getFullYear(), d.getMonth()] : (d.getMonth() === 0 ? [d.getFullYear() - 1, 11] : [d.getFullYear(), d.getMonth() - 1]);
 const styleVars = (c, t) => 'style="--c:' + c + ';--t:' + t + '"';
 
 /* State */
 let data = [], KAT = [], SRC = [], uangAwal = 0, nama = '', today = '', skipped = 0, sheetUrl = '';
 let now = new Date(), Y = now.getFullYear(), M = now.getMonth();
 let loaded = false, loading = false, lastLoad = 0, lastAct = null, toastT = 0, favs = [];
-let view = 'home', catYM = null, statYM = null, catFilter = 'semua';
+let view = 'home', catYM = null, statYM = null, catFilter = 'semua', MULAI = 1, PY = 0, PM = 0;
 let hide = false, tema = 'auto';
 try { hide = localStorage.getItem('cu-hide') === '1'; tema = localStorage.getItem('cu-tema') || 'auto'; } catch (e) {}
 function applyTema() {
@@ -532,9 +547,12 @@ function applyData(d) {
     return {n: k.n, l: Number(k.l) || 0, c: w[0], t: w[1], ic: ICON_BY_NAME[k.n.toLowerCase()] || 'tag'};
   });
   SRC = d.sumber && d.sumber.length ? d.sumber : ['Uang bulanan', 'Lainnya'];
+  const mulaiBaru = Math.min(28, Math.max(1, Math.round(Number(d.mulai) || 1)));
+  if (mulaiBaru !== MULAI) { MULAI = mulaiBaru; catYM = null; statYM = null; }
   now = toDate(today); Y = now.getFullYear(); M = now.getMonth();
-  if (!catYM) catYM = [Y, M];
-  if (!statYM) statYM = [Y, M];
+  [PY, PM] = curPeriod();
+  if (!catYM) catYM = [PY, PM];
+  if (!statYM) statYM = [PY, PM];
   loaded = true;
   for (const b of $$('[data-open]')) b.disabled = false;
   render();
@@ -571,7 +589,7 @@ function itemHTML(e, showDate) {
 const sortDesc = (a, b) => a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.i - a.i;
 
 function renderHome() {
-  const c = calc(Y, M);
+  const c = calc(PY, PM);
   const h = new Date().getHours();
   const salam = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
   $('#hi').textContent = salam + (nama ? ', ' + nama : '');
@@ -584,14 +602,14 @@ function renderHome() {
   $('#meter').style.width = (total > 0 ? Math.max(0, Math.min(100, c.sisa / total * 100)) : 0) + '%';
   $('#balSub').textContent = hide ? 'Saldo disembunyikan' : 'tersisa dari ' + rp(total) + ' yang ada bulan ini';
 
-  const daysLeft = new Date(Y, M + 1, 0).getDate() - now.getDate() + 1;
+  const daysLeft = Math.round((new Date(PY, PM + 1, MULAI - 1) - now) / 864e5) + 1;
   const perDay = Math.floor(Math.max(0, c.sisa + c.todayOut) / daysLeft / 1000) * 1000;
   const left = perDay - c.todayOut;
   $('#jl').textContent = left >= 0 ? 'Aman dipakai hari ini' : 'Hari ini sudah lewat jatah';
   const jv = $('#jv');
   jv.textContent = H(Math.abs(left));
   jv.classList.toggle('over', !hide && left < 0);
-  $('#js').textContent = hide ? 'Jatah harian disembunyikan' : 'Jatah ' + rp(perDay) + ' per hari, ' + (daysLeft === 1 ? 'hari terakhir bulan ini' : daysLeft + ' hari lagi');
+  $('#js').textContent = hide ? 'Jatah harian disembunyikan' : 'Jatah ' + rp(perDay) + ' per hari, ' + (daysLeft === 1 ? (MULAI === 1 ? 'hari terakhir bulan ini' : 'hari terakhir sebelum uang berikutnya') : daysLeft + ' hari lagi');
   const pct = perDay > 0 ? Math.min(1, c.todayOut / perDay) : (c.todayOut > 0 ? 1 : 0);
   const arc = $('#ringArc');
   arc.setAttribute('stroke-dasharray', (pct * 176).toFixed(1) + ' 176');
@@ -653,7 +671,7 @@ function renderStat() {
   const c = calc(y, m);
   const pm = m === 0 ? [y - 1, 11] : [y, m - 1];
   const p = calc(pm[0], pm[1]);
-  const isCur = y === Y && m === M;
+  const isCur = y === PY && m === PM;
   $('#statTot').innerHTML = [['Uang masuk', '+' + rp(c.masuk), 'pos'], ['Uang keluar', '−' + rp(c.keluar), 'neg'], ['Ditabung', rp(c.nabung), 'sav'], ['Sisa akhir', rp(c.sisa), '']]
     .map(([l, v, k]) => '<div class="tile"><small>' + l + '</small><b class="num ' + k + '">' + v + '</b></div>').join('');
 
@@ -696,7 +714,8 @@ function renderStat() {
   const first = data.reduce((a, x) => x.tgl < a ? x.tgl : a, today);
   const fd = toDate(first);
   const months = [];
-  for (let d = new Date(Y, M, 1); d >= new Date(fd.getFullYear(), fd.getMonth(), 1); d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) months.push([d.getFullYear(), d.getMonth()]);
+  const fp = periodOf(fd);
+  for (let d = new Date(PY, PM, 1); d >= new Date(fp[0], fp[1], 1); d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) months.push([d.getFullYear(), d.getMonth()]);
   $('#hist').innerHTML = months.map(([a, b]) => {
     const h = calc(a, b);
     return '<div class="hm"><h3>' + monLabel(a, b) + '<span class="num">' + rp(h.sisa) + '</span></h3><dl class="hg"><div><dt>Masuk</dt><dd class="num pos">' + rp(h.masuk) + '</dd></div><div><dt>Keluar</dt><dd class="num neg">' + rp(h.keluar) + '</dd></div><div><dt>Ditabung</dt><dd class="num sav">' + rp(h.nabung) + '</dd></div><div><dt>Bawaan</dt><dd class="num">' + rp(h.lalu) + '</dd></div></dl></div>';
@@ -707,10 +726,18 @@ function renderAtur() {
   $('#limRows').innerHTML = KAT.length ? KAT.map((k, i) => '<div class="limrow"><label for="lim-' + i + '"><span class="dot" ' + styleVars(k.c, k.t) + '></span>' + esc(k.n) + '</label><input class="inp" id="lim-' + i + '" inputmode="numeric" autocomplete="off" placeholder="Tanpa batas" value="' + (k.l ? k.l.toLocaleString('id-ID') : '') + '"></div>').join('')
     : '<p class="empty">Belum ada kategori. Tambahkan dulu di sheet Pengaturan.</p>';
   limTotal();
+  $('#mulaiInp').value = String(MULAI);
+  mulaiHint();
   $('#hideSw').setAttribute('aria-checked', String(hide));
   const a = $('#sheetLink');
   a.hidden = !/^https:\/\//.test(sheetUrl);
   if (!a.hidden) a.href = sheetUrl;
+}
+function mulaiHint() {
+  const n = Math.round(Number($('#mulaiInp').value.replace(/\D/g, ''))) || 0;
+  if (n < 1 || n > 28) { $('#mulaiHint').textContent = 'Isi tanggal 1 sampai 28.'; return; }
+  const a = new Date(PY, PM, n), b = new Date(PY, PM + 1, n - 1);
+  $('#mulaiHint').textContent = n === 1 ? 'Satu periode = satu bulan kalender.' : 'Contoh: uang tanggal ' + n + ' dipakai sampai tanggal ' + b.getDate() + ' bulan berikutnya, jatah harian dibagi sampai hari itu.';
 }
 function limTotal() {
   const t = KAT.reduce((s, x, i) => { const el = $('#lim-' + i); return s + (el ? Number(el.value.replace(/\D/g, '')) || 0 : 0); }, 0);
@@ -808,7 +835,7 @@ function syncDayChips() {
 }
 function checkWarn() {
   const w = $('#warn'), n = parseAmt(), tg = $('#tgl').value;
-  const c = calc(Y, M, st.edit);
+  const c = calc(PY, PM, st.edit);
   const hint = $('#katHint');
   const l = st.jenis === 'keluar' && st.kat ? katInfo(st.kat).l : 0;
   const used = st.kat ? (c.per[st.kat] || 0) : 0;
@@ -877,7 +904,7 @@ document.addEventListener('click', ev => {
   else if (d.mon) {
     const ref = d.for === 'cat' ? catYM : statYM;
     const nd = new Date(ref[0], ref[1] + Number(d.mon), 1);
-    if (nd > new Date(Y, M, 1)) return;
+    if (nd > new Date(PY, PM, 1)) return;
     const v = [nd.getFullYear(), nd.getMonth()];
     if (d.for === 'cat') { catYM = v; renderCatatan(); } else { statYM = v; renderStat(); }
   }
@@ -964,6 +991,23 @@ limForm.addEventListener('input', ev => {
   const n = Number(i.value.replace(/\D/g, '')) || 0;
   i.value = n ? n.toLocaleString('id-ID') : '';
   limTotal();
+});
+$('#mulaiInp').addEventListener('input', ev => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 2); mulaiHint(); });
+$('#mulaiForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const n = Math.round(Number($('#mulaiInp').value)) || 0;
+  const er = $('#mulaiErr');
+  if (n < 1 || n > 28) { er.textContent = 'Isi tanggal 1 sampai 28.'; er.hidden = false; return; }
+  er.hidden = true;
+  const btn = $('#mulaiSave');
+  busy(btn, true, 'Menyimpan...');
+  try {
+    const res = await call('saveMulai', n);
+    applyData(res.data);
+    renderAtur();
+    toast('Periode disimpan', false);
+  } catch (e) { er.textContent = errMsg(e); er.hidden = false; }
+  finally { busy(btn, false, 'Simpan periode'); }
 });
 limForm.addEventListener('submit', async ev => {
   ev.preventDefault();
