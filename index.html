@@ -66,6 +66,9 @@ svg{display:block}
 .hero-sav{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);font-size:14px;color:var(--ink2)}
 .hero-sav svg{width:18px;height:18px;color:var(--accent)}
 .hero-sav b{margin-left:auto;font-weight:800;color:var(--accent)}
+.hero-sav .use{min-height:30px;padding:0 12px;border-radius:999px;background:var(--accent-t);color:var(--accent);font-weight:700;font-size:13px}
+.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hkat{display:flex;flex-wrap:wrap;gap:8px}
 .qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
 .qa button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;font-size:13px;font-weight:600;color:var(--ink2);border-radius:20px;background:var(--soft);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
 .qa button:active{background:var(--soft2);transform:scale(.97)}
@@ -294,7 +297,7 @@ svg{display:block}
         <p class="bal num" id="sisa">Rp ...</p>
         <div class="meter" aria-hidden="true"><i id="meter"></i></div>
         <p class="bal-s" id="balSub">&nbsp;</p>
-        <div class="hero-sav"><span id="savIc"></span><span>Total tabungan</span><b class="num" id="tab">Rp ...</b></div>
+        <div class="hero-sav"><span id="savIc"></span><span>Total tabungan</span><b class="num" id="tab">Rp ...</b><button type="button" class="use" data-open="tarik" disabled>Pakai</button></div>
         <div class="qa">
           <button type="button" data-open="masuk" disabled><span class="ic qi-in" id="qIn"></span>Catat Masuk</button>
           <button type="button" data-open="keluar" disabled><span class="ic qi-out" id="qOut"></span>Catat Keluar</button>
@@ -368,6 +371,16 @@ svg{display:block}
       </form>
     </div>
     <div class="sec">
+      <div class="sec-h"><h2>Jatah harian</h2></div>
+      <div class="card">
+        <span class="f-l" style="margin-top:0">Dihitung dari batas kategori ini</span>
+        <div class="hkat" id="harianChips"></div>
+        <p class="hint" id="harianHint"></p>
+        <p class="err" id="harianErr" hidden></p>
+        <button class="primary" id="harianSave" type="button">Simpan jatah harian</button>
+      </div>
+    </div>
+    <div class="sec">
       <div class="sec-h"><h2>Periode uang</h2></div>
       <form class="card" id="mulaiForm" novalidate>
         <div class="limrow"><label for="mulaiInp">Uang bulanan masuk tiap tanggal</label><input class="inp" id="mulaiInp" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="1"></div>
@@ -407,10 +420,11 @@ svg{display:block}
 <form class="sheet" id="sheet" inert novalidate>
   <div class="grab"></div>
   <div class="sh-h"><h3 id="shTitle">Catat Keluar</h3><button type="button" class="x" data-close="1" aria-label="Tutup"></button></div>
-  <div class="seg" role="tablist" id="seg">
+  <div class="seg four" role="tablist" id="seg">
     <button type="button" role="tab" data-j="keluar">Keluar</button>
     <button type="button" role="tab" data-j="masuk">Masuk</button>
     <button type="button" role="tab" data-j="nabung">Nabung</button>
+    <button type="button" role="tab" data-j="tarik">Pakai</button>
   </div>
   <div class="amt"><span>Rp</span><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Nominal"></div>
   <div class="amt-line"></div>
@@ -467,8 +481,9 @@ const ICON = {
 const ICON_BY_NAME = {'makan dan minum': 'mkn', 'makan': 'mkn', 'jajan': 'jjn', 'kopi': 'kop', 'kebutuhan': 'kbt', 'transportasi': 'trn', 'transport': 'trn', 'keinginan': 'ing', 'hadiah': 'hdh', 'langganan': 'lgn'};
 const WARNA = {oranye: ['#D9824A', '#D9824A26'], kuning: ['#C99A2E', '#C99A2E26'], biru: ['#4F82C8', '#4F82C826'], toska: ['#3A9E91', '#3A9E9126'], ungu: ['#8370C4', '#8370C426'], abu: ['#7D8A9C', '#7D8A9C26'], coklat: ['#A97C55', '#A97C5526'], merah: ['#C9605B', '#C9605B26'], hijau: ['#6C9E4C', '#6C9E4C26']};
 const PAL = Object.keys(WARNA);
-const JENIS_STYLE = {masuk: ['var(--green)', 'var(--green-t)', 'in'], nabung: ['var(--accent)', 'var(--accent-t)', 'sav']};
-const QUICK = {keluar: [10000, 20000, 50000, 100000], masuk: [500000, 1000000, 3000000], nabung: [50000, 100000, 300000, 500000]};
+const JENIS_STYLE = {masuk: ['var(--green)', 'var(--green-t)', 'in'], nabung: ['var(--accent)', 'var(--accent-t)', 'sav'], tarik: ['var(--orange)', 'var(--red-t)', 'out']};
+const QUICK = {keluar: [10000, 20000, 50000, 100000], masuk: [500000, 1000000, 3000000], nabung: [50000, 100000, 300000, 500000], tarik: [50000, 100000, 200000, 500000]};
+let harianPick = null;
 const FIXED = /langganan|tagihan|kos|sewa|cicilan/i;   // biaya tetap: mengurangi sisa uang, tapi tidak dihitung sebagai jajan harian
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -544,7 +559,7 @@ function applyData(d) {
   today = d.today;
   KAT = (d.kategori || []).map((k, i) => {
     const w = WARNA[String(k.w || '').toLowerCase()] || WARNA[PAL[i % PAL.length]];
-    return {n: k.n, l: Number(k.l) || 0, c: w[0], t: w[1], ic: ICON_BY_NAME[k.n.toLowerCase()] || 'tag'};
+    return {n: k.n, l: Number(k.l) || 0, h: !!k.h, c: w[0], t: w[1], ic: ICON_BY_NAME[k.n.toLowerCase()] || 'tag'};
   });
   SRC = d.sumber && d.sumber.length ? d.sumber : ['Uang bulanan', 'Lainnya'];
   const mulaiBaru = Math.min(28, Math.max(1, Math.round(Number(d.mulai) || 1)));
@@ -561,11 +576,14 @@ function applyData(d) {
 /* Hitungan: hanya catatan bertanggal sampai hari ini yang dihitung */
 function calc(y, m, skipId) {
   const [s, e] = range(y, m);
-  let lalu = uangAwal, masuk = 0, keluar = 0, nabung = 0, tab = 0, todayOut = 0;
+  let lalu = uangAwal, masuk = 0, keluar = 0, nabung = 0, tab = 0, todayOut = 0, pakai = 0, hOut = 0, hToday = 0;
   const per = {};
+  const HS = KAT.filter(k => k.h).map(k => k.n);
   for (const x of data) {
     if (x.id === skipId || x.tgl > today) continue;
+    if (x.jenis === 'tarik') { if (x.tgl <= e) tab -= x.jml; if (x.tgl >= s && x.tgl <= e) pakai += x.jml; continue; }
     if (x.jenis === 'nabung' && x.tgl <= e) tab += x.jml;
+    if (x.jenis === 'keluar' && HS.indexOf(x.kat) >= 0 && x.tgl >= s && x.tgl <= e) { if (x.tgl === today) hToday += x.jml; else hOut += x.jml; }
     if (x.tgl === today && x.jenis === 'keluar' && !FIXED.test(x.kat)) todayOut += x.jml;
     if (x.tgl < s) { lalu += (x.jenis === 'masuk' ? 1 : -1) * x.jml; continue; }
     if (x.tgl > e) continue;
@@ -573,15 +591,16 @@ function calc(y, m, skipId) {
     else if (x.jenis === 'nabung') nabung += x.jml;
     else { keluar += x.jml; per[x.kat] = (per[x.kat] || 0) + x.jml; }
   }
-  return {lalu, masuk, keluar, nabung, tab, per, todayOut, sisa: lalu + masuk - keluar - nabung};
+  const hPool = KAT.filter(k => k.h).reduce((a, k) => a + k.l, 0);
+  return {lalu, masuk, keluar, nabung, tab, pakai, per, todayOut, hPool, hOut, hToday, harian: HS.length > 0, sisa: lalu + masuk - keluar - nabung};
 }
 const H = v => hide ? 'Rp ***' : rp(v);
 
 function itemHTML(e, showDate) {
   const s = entryStyle(e);
-  const title = e.ket || (e.jenis === 'nabung' ? 'Nabung' : e.kat);
-  const sub = (e.jenis === 'masuk' ? 'Masuk, ' + e.kat : e.jenis === 'nabung' ? 'Ditabung' : e.kat) + (showDate ? ', ' + toDate(e.tgl).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'}) : '');
-  const cls = e.jenis === 'masuk' ? 'pos' : e.jenis === 'nabung' ? 'sav' : 'neg';
+  const title = e.ket || (e.jenis === 'nabung' ? 'Nabung' : e.jenis === 'tarik' ? 'Pakai tabungan' : e.kat);
+  const sub = (e.jenis === 'masuk' ? 'Masuk, ' + e.kat : e.jenis === 'nabung' ? 'Ditabung' : e.jenis === 'tarik' ? 'Dari tabungan' : e.kat) + (showDate ? ', ' + toDate(e.tgl).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'}) : '');
+  const cls = e.jenis === 'masuk' ? 'pos' : e.jenis === 'nabung' || e.jenis === 'tarik' ? 'sav' : 'neg';
   const sign = e.jenis === 'masuk' ? '+' : '−';
   const fut = e.tgl > today ? '<small>Belum dihitung</small>' : '';
   return '<li><button type="button" class="it" data-id="' + esc(e.id) + '"><span class="cic" ' + styleVars(s.c, s.t) + '>' + ICON[s.ic] + '</span><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span><span class="am num ' + cls + '">' + sign + rp(e.jml) + fut + '</span></button></li>';
@@ -603,18 +622,20 @@ function renderHome() {
   $('#balSub').textContent = hide ? 'Saldo disembunyikan' : 'tersisa dari ' + rp(total) + ' yang ada bulan ini';
 
   const daysLeft = Math.round((new Date(PY, PM + 1, MULAI - 1) - now) / 864e5) + 1;
-  const perDay = Math.floor(Math.max(0, c.sisa + c.todayOut) / daysLeft / 1000) * 1000;
-  const left = perDay - c.todayOut;
+  const base = c.harian ? Math.min(c.hPool - c.hOut, c.sisa + c.hToday) : c.sisa + c.todayOut;
+  const used = c.harian ? c.hToday : c.todayOut;
+  const perDay = Math.floor(Math.max(0, base) / daysLeft / 1000) * 1000;
+  const left = perDay - used;
   $('#jl').textContent = left >= 0 ? 'Aman dipakai hari ini' : 'Hari ini sudah lewat jatah';
   const jv = $('#jv');
   jv.textContent = H(Math.abs(left));
   jv.classList.toggle('over', !hide && left < 0);
-  $('#js').textContent = hide ? 'Jatah harian disembunyikan' : 'Jatah ' + rp(perDay) + ' per hari, ' + (daysLeft === 1 ? (MULAI === 1 ? 'hari terakhir bulan ini' : 'hari terakhir sebelum uang berikutnya') : daysLeft + ' hari lagi');
-  const pct = perDay > 0 ? Math.min(1, c.todayOut / perDay) : (c.todayOut > 0 ? 1 : 0);
+  $('#js').textContent = hide ? 'Jatah harian disembunyikan' : (c.harian ? 'Uang harian sisa ' + rp(Math.max(0, base - used)) + '. ' : '') + 'Jatah ' + rp(perDay) + ' per hari, ' + (daysLeft === 1 ? (MULAI === 1 ? 'hari terakhir bulan ini' : 'hari terakhir sebelum uang berikutnya') : daysLeft + ' hari lagi');
+  const pct = perDay > 0 ? Math.min(1, used / perDay) : (used > 0 ? 1 : 0);
   const arc = $('#ringArc');
   arc.setAttribute('stroke-dasharray', (pct * 176).toFixed(1) + ' 176');
   arc.style.stroke = left < 0 ? 'var(--red)' : pct >= .8 ? 'var(--orange)' : 'var(--accent)';
-  $('#ringTx').textContent = Math.round(perDay > 0 ? c.todayOut / perDay * 100 : 0) + '%';
+  $('#ringTx').textContent = Math.round(perDay > 0 ? used / perDay * 100 : 0) + '%';
 
   $('#tab').textContent = H(c.tab);
 
@@ -649,7 +670,7 @@ function dayLabel(s) {
 function renderCatatan() {
   const [y, m] = catYM;
   $('#catMon').textContent = monLabel(y, m);
-  const F = [['semua', 'Semua'], ['keluar', 'Keluar'], ['masuk', 'Masuk'], ['nabung', 'Nabung']];
+  const F = [['semua', 'Semua'], ['keluar', 'Keluar'], ['masuk', 'Masuk'], ['nabung', 'Nabung'], ['tarik', 'Pakai tabungan']];
   $('#catChips').innerHTML = F.map(([k, l]) => '<button type="button" class="chip" data-filter="' + k + '" aria-pressed="' + (catFilter === k) + '">' + l + '</button>').join('');
   const [s, e] = range(y, m);
   const list = data.filter(x => x.tgl >= s && x.tgl <= e && (catFilter === 'semua' || x.jenis === catFilter)).sort(sortDesc);
@@ -728,10 +749,18 @@ function renderAtur() {
   limTotal();
   $('#mulaiInp').value = String(MULAI);
   mulaiHint();
+  harianPick = KAT.filter(k => k.h).map(k => k.n);
+  renderHarian();
   $('#hideSw').setAttribute('aria-checked', String(hide));
   const a = $('#sheetLink');
   a.hidden = !/^https:\/\//.test(sheetUrl);
   if (!a.hidden) a.href = sheetUrl;
+}
+function renderHarian() {
+  if (!harianPick) harianPick = KAT.filter(k => k.h).map(k => k.n);
+  $('#harianChips').innerHTML = KAT.map((k, i) => '<button type="button" class="qc" data-hi="' + i + '" aria-pressed="' + (harianPick.indexOf(k.n) >= 0) + '">' + esc(k.n) + '</button>').join('');
+  const pool = KAT.filter(k => harianPick.indexOf(k.n) >= 0).reduce((a, k) => a + k.l, 0);
+  $('#harianHint').textContent = harianPick.length ? 'Jatah harian = batas kategori terpilih (' + rp(pool) + ') dibagi sisa hari. Pengeluaran kategori lain tidak mengurangi jatah harian.' : 'Belum ada yang dipilih, jadi jatah harian dihitung dari seluruh sisa uang.';
 }
 function mulaiHint() {
   const n = Math.round(Number($('#mulaiInp').value.replace(/\D/g, ''))) || 0;
@@ -802,8 +831,8 @@ function setJenis(j) {
   $('#quick').innerHTML = QUICK[j].map(v => '<button type="button" class="qc" data-v="' + v + '">' + short(v) + '</button>').join('');
   $('#katBox').hidden = j !== 'keluar';
   $('#srcBox').hidden = j !== 'masuk';
-  $('#ket').placeholder = j === 'keluar' ? 'Misalnya nasi telur + es teh' : j === 'masuk' ? 'Misalnya kiriman awal bulan' : 'Misalnya dana darurat';
-  if (!st.edit) $('#shTitle').textContent = {keluar: 'Catat Keluar', masuk: 'Catat Masuk', nabung: 'Nabung'}[j];
+  $('#ket').placeholder = j === 'keluar' ? 'Misalnya nasi telur + es teh' : j === 'masuk' ? 'Misalnya kiriman awal bulan' : j === 'tarik' ? 'Misalnya beli sepatu' : 'Misalnya dana darurat';
+  if (!st.edit) $('#shTitle').textContent = {keluar: 'Catat Keluar', masuk: 'Catat Masuk', nabung: 'Nabung', tarik: 'Pakai Tabungan'}[j];
   renderFav();
   renderKats();
   checkWarn();
@@ -844,7 +873,8 @@ function checkWarn() {
   let msg = '';
   if (tg && tg > today) msg = 'Tanggalnya di masa depan, jadi baru dihitung saat tanggal itu tiba.';
   else if (l && n > 0 && used + n > l) msg = 'Catatan ini membuat ' + st.kat + ' lewat batas bulanan. Tetap bisa disimpan.';
-  else if (st.jenis !== 'masuk' && n > c.sisa) msg = 'Nominal ini lebih besar dari sisa uangmu (' + rp(c.sisa) + '). Tetap bisa disimpan.';
+  else if (st.jenis === 'tarik' && n > c.tab) msg = 'Nominal ini lebih besar dari total tabunganmu (' + rp(c.tab) + '). Tetap bisa disimpan.';
+  else if (st.jenis !== 'masuk' && st.jenis !== 'tarik' && n > c.sisa) msg = 'Nominal ini lebih besar dari sisa uangmu (' + rp(c.sisa) + '). Tetap bisa disimpan.';
   w.textContent = msg;
   w.hidden = !msg;
   syncDayChips();
@@ -897,6 +927,7 @@ document.addEventListener('click', ev => {
   else if (d.j) setJenis(d.j);
   else if (d.v) setAmt(Number(d.v));
   else if (d.ki) { st.kat = KAT[Number(d.ki)].n; renderKats(); checkWarn(); $('#err').hidden = true; }
+  else if (d.hi) { const nm = KAT[Number(d.hi)].n; const ix = harianPick.indexOf(nm); if (ix >= 0) harianPick.splice(ix, 1); else harianPick.push(nm); renderHarian(); }
   else if (d.si) { $('#src').value = SRC[Number(d.si)]; renderKats(); }
   else if (d.day) { $('#tgl').value = ymd(new Date(Y, M, now.getDate() + Number(d.day))); checkWarn(); }
   else if (d.filter) { catFilter = d.filter; renderCatatan(); }
@@ -991,6 +1022,18 @@ limForm.addEventListener('input', ev => {
   const n = Number(i.value.replace(/\D/g, '')) || 0;
   i.value = n ? n.toLocaleString('id-ID') : '';
   limTotal();
+});
+$('#harianSave').addEventListener('click', async () => {
+  const btn = $('#harianSave'), er = $('#harianErr');
+  er.hidden = true;
+  busy(btn, true, 'Menyimpan...');
+  try {
+    const res = await call('saveHarian', harianPick.slice());
+    applyData(res.data);
+    renderAtur();
+    toast('Jatah harian disimpan', false);
+  } catch (e) { er.textContent = errMsg(e); er.hidden = false; }
+  finally { busy(btn, false, 'Simpan jatah harian'); }
 });
 $('#mulaiInp').addEventListener('input', ev => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 2); mulaiHint(); });
 $('#mulaiForm').addEventListener('submit', async ev => {
